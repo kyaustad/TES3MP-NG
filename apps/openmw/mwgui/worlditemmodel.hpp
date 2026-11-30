@@ -18,6 +18,8 @@
 
     Include additional headers for multiplayer purposes
 */
+#include <apps/openmw/mwbase/luamanager.hpp>
+#include <apps/openmw/mwmp/LuaSync.hpp>
 #include <apps/openmw/mwmp/Main.hpp>
 #include <apps/openmw/mwmp/Networking.hpp>
 #include <apps/openmw/mwmp/ObjectList.hpp>
@@ -38,7 +40,8 @@ namespace MWGui
 
             world.breakInvisibility(player);
 
-            const MWWorld::Ptr dropped = world.canPlaceObject(mCursorX, mCursorY)
+            const bool placed = world.canPlaceObject(mCursorX, mCursorY);
+            const MWWorld::Ptr dropped = placed
                 ? world.placeObject(item.mBase, mCursorX, mCursorY, count, copy)
                 : world.dropObjectOnGround(player, item.mBase, count, copy);
 
@@ -50,8 +53,12 @@ namespace MWGui
                 Send an ID_OBJECT_PLACE packet every time an object is dropped into the world from the inventory
                 screen, then delete it and wait for the server to send it back with a unique mpNum of its own
             */
-            if (mwmp::Main::isInitialized())
+            if (!mwmp::Main::isInitialized())
+                MWBase::Environment::get().getLuaManager()->itemDropped(dropped, player, placed);
+            else
             {
+                // Lua's onDropped/onPlaced run when the server sends the item back (ObjectList::placeObjects)
+                mwmp::LuaSync::get().noteDrop(dropped.getCellRef().getRefId(), placed);
                 mwmp::ObjectList* objectList = mwmp::Main::get().getNetworking()->getObjectList();
                 objectList->reset();
                 objectList->packetOrigin = mwmp::CLIENT_GAMEPLAY;

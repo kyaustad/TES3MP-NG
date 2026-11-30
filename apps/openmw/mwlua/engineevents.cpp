@@ -19,8 +19,9 @@ namespace MWLua
     class EngineEvents::Visitor
     {
     public:
-        explicit Visitor(GlobalScripts& globalScripts)
+        explicit Visitor(GlobalScripts& globalScripts, std::vector<MpWaiting>& waiting)
             : mGlobalScripts(globalScripts)
+            , mWaiting(waiting)
         {
         }
 
@@ -38,6 +39,22 @@ namespace MWLua
                 return;
             if (ptr.getCellRef().getRefId() == "player")
                 mGlobalScripts.playerAdded(GObject(ptr));
+            else if (mwmp::LuaSync::isEnabled())
+            {
+                /*
+                    tes3mp change: client mode global scripts run on every client, so one object coming into view
+                    of two players would get their handlers twice (Fresh Loot filling a container twice, effects
+                    placed twice). They get these events only on the client that simulates the object; authority
+                    mode scripts get them as before
+                */
+                const MWWorld::Class& objClass = ptr.getClass();
+                const bool here = mwmp::LuaSync::isLocallySimulated(ptr);
+                const bool known = here || mwmp::LuaSync::hasSimulatingClient(ptr);
+                mGlobalScripts.mpObjectActive(GObject(ptr), objClass.isActor(), objClass.isItem(ptr),
+                    [&](int scriptId) { return here || isAuthorityMode(scriptId); });
+                if (!known)
+                    mWaiting.push_back({ ptr.getCellRef().getRefNum() });
+            }
             else
             {
                 mGlobalScripts.objectActive(GObject(ptr));
@@ -96,6 +113,19 @@ namespace MWLua
         }
 
         void operator()(const OnNewExterior& event) const { mGlobalScripts.onNewExterior(GCell{ &event.mCell }); }
+
+        // tes3mp addition
+        void operator()(const OnDropped& event) const
+        {
+            MWWorld::Ptr obj = getPtr(event.mObject);
+            MWWorld::Ptr actor = getPtr(event.mActor);
+            if (obj.isEmpty() || actor.isEmpty())
+                return;
+            if (event.mPlaced)
+                mGlobalScripts.onPlaced(GObject(obj), GObject(actor));
+            else
+                mGlobalScripts.onDropped(GObject(obj), GObject(actor));
+        }
 
         void operator()(const OnAnimationTextKey& event) const
         {
@@ -170,16 +200,56 @@ namespace MWLua
 
         LocalScripts* getLocalScripts(ESM::RefNum id) const { return getLocalScripts(getPtr(id)); }
 
+        // tes3mp addition
+        bool isAuthorityMode(int scriptId) const
+        {
+            return mwmp::LuaSync::get().getGlobalScriptMode(mGlobalScripts.getScriptPath(scriptId).value())
+                == mwmp::LuaSync::Mode::Authority;
+        }
+
+    public:
         GlobalScripts& mGlobalScripts;
+        std::vector<MpWaiting>& mWaiting; // tes3mp addition
         MWWorld::WorldModel* mWorldModel = MWBase::Environment::get().getWorldModel();
     };
 
     void EngineEvents::callEngineHandlers()
     {
-        Visitor vis(mGlobalScripts);
+        Visitor vis(mGlobalScripts, mMpWaiting);
         for (const Event& event : mQueue)
             std::visit(vis, event);
         mQueue.clear();
+        mpDeliverWaiting(); // tes3mp addition
+    }
+
+    // tes3mp addition
+    void EngineEvents::mpDeliverWaiting()
+    {
+        if (mMpWaiting.empty())
+            return;
+        // About 10 seconds at 60 frames: a cell without any authority by then gets the handlers here, as alone
+        constexpr int maxFrames = 600;
+        std::vector<MpWaiting> waiting;
+        waiting.swap(mMpWaiting);
+        for (MpWaiting& entry : waiting)
+        {
+            const MWWorld::Ptr ptr = MWBase::Environment::get().getWorldModel()->getPtr(entry.mObject);
+            if (ptr.isEmpty() || !ptr.isInCell() || !ptr.getRefData().isEnabled() || ptr.mRef->isDeleted())
+                continue;
+            const bool here = mwmp::LuaSync::isLocallySimulated(ptr);
+            if (!here && mwmp::LuaSync::hasSimulatingClient(ptr))
+                continue; // another client simulates it and ran them there
+            if (!here && ++entry.mFrames < maxFrames)
+            {
+                mMpWaiting.push_back(entry);
+                continue;
+            }
+            const MWWorld::Class& objClass = ptr.getClass();
+            mGlobalScripts.mpObjectActive(GObject(ptr), objClass.isActor(), objClass.isItem(ptr), [&](int scriptId) {
+                return mwmp::LuaSync::get().getGlobalScriptMode(mGlobalScripts.getScriptPath(scriptId).value())
+                    == mwmp::LuaSync::Mode::Client;
+            });
+        }
     }
 
 }

@@ -46,6 +46,13 @@ namespace mwmp
         // Whether this client runs the local scripts of an object (the local player, actors and objects in cells
         // this client is the authority of)
         static bool isLocallySimulated(const MWWorld::Ptr& ptr);
+        // Whether the server has said which client simulates the object (this one or another)
+        static bool hasSimulatingClient(const MWWorld::Ptr& ptr);
+
+        // Items this player dropped from the inventory, until the server sends them back: whether each was placed
+        // with the cursor (Lua's onPlaced) or dropped at the player's feet (onDropped)
+        void noteDrop(const ESM::RefId& refId, bool placed);
+        bool takeDrop(const ESM::RefId& refId);
 
         // Object identity across clients
         NetObjectId toNetObject(ESM::RefNum refNum) const;
@@ -122,6 +129,7 @@ namespace mwmp
         // copy of a client mode script writes are sent once
         std::map<std::string, std::size_t> mStorageHashes;
         std::set<std::string> mOversizedWarned; // name + key of values too large to send, warned about once
+        std::vector<std::pair<ESM::RefId, bool>> mPendingDrops; // see noteDrop
         std::string mPendingClientGlobalState;
         bool mHasPendingClientGlobalState = false;
         std::string mLastClientGlobalState;

@@ -62,6 +62,8 @@ namespace mwmp
         std::string generateMapIndex(mwmp::BaseActor baseActor);
 
         bool hasLocalAuthority(const ESM::Cell& cell);
+        // Whether the server has named a client as the cell's authority (this one or another)
+        bool hasKnownAuthority(const ESM::Cell& cell);
         bool isInitializedCell(const std::string& cellDescription);
         bool isInitializedCell(const ESM::Cell& cell);
         bool isActiveWorldCell(const ESM::Cell& cell);

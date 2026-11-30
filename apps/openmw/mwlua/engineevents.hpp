@@ -47,6 +47,13 @@ namespace MWLua
             ESM::RefNum mActor;
             ESM::RefNum mConsumable;
         };
+        // tes3mp addition
+        struct OnDropped
+        {
+            ESM::RefNum mActor;
+            ESM::RefNum mObject;
+            bool mPlaced;
+        };
         struct OnNewExterior
         {
             MWWorld::CellStore& mCell;
@@ -86,9 +93,13 @@ namespace MWLua
             bool mIgnoreSkillIncreases = false; // tes3mp addition: the server's ignoreJailSkillIncreases
         };
         using Event = std::variant<OnActive, OnInactive, OnConsume, OnActivate, OnUseItem, OnNewExterior, OnTeleported,
-            OnAnimationTextKey, OnAnimationEnded, OnSkillUse, OnSkillLevelUp, OnJailTimeServed>;
+            OnAnimationTextKey, OnAnimationEnded, OnSkillUse, OnSkillLevelUp, OnJailTimeServed, OnDropped>;
 
-        void clear() { mQueue.clear(); }
+        void clear()
+        {
+            mQueue.clear();
+            mMpWaiting.clear(); // tes3mp addition
+        }
         void addToQueue(Event e) { mQueue.push_back(std::move(e)); }
         void callEngineHandlers();
 
@@ -97,6 +108,19 @@ namespace MWLua
 
         GlobalScripts& mGlobalScripts;
         std::vector<Event> mQueue;
+
+        /*
+            tes3mp addition: objects that became active before the server said which client simulates them. Client
+            mode global scripts get their onObjectActive, onActorActive and onItemActive once that client is known,
+            and only on that client, so two players in one cell don't both run them
+        */
+        struct MpWaiting
+        {
+            ESM::RefNum mObject;
+            int mFrames = 0;
+        };
+        std::vector<MpWaiting> mMpWaiting;
+        void mpDeliverWaiting();
     };
 
 }

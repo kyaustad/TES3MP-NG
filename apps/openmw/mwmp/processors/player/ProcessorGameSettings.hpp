@@ -7,6 +7,8 @@
 
 #include "../PlayerProcessor.hpp"
 
+#include <components/settings/values.hpp>
+
 namespace mwmp
 {
     class ProcessorGameSettings final: public PlayerProcessor
@@ -55,6 +57,10 @@ namespace mwmp
                 for (auto setting : player->gameSettings)
                 {
                     Settings::Manager::setString(setting.first, GAME_SETTING_CATEGORY, setting.second);
+                    // tes3mp-ng: the engine reads the cached value (Settings::game()), so update it too
+                    if (!Settings::values().mpRefresh(GAME_SETTING_CATEGORY, setting.first))
+                        LOG_APPEND(TimedLog::LOG_WARN, "- server sent unknown game setting \"%s\"",
+                            setting.first.c_str());
                 }
 
                 // Only read VR settings for players using a VR build

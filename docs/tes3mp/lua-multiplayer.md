@@ -120,6 +120,23 @@ on each client for what that client's engine sees. A `client` mode script theref
 activations and the objects in its own loaded cells. An `authority` mode script sees what the authority sees, and
 learns about other players' actions through events.
 
+`onObjectActive`, `onActorActive` and `onItemActive` reach `client` mode scripts only on the client that simulates the
+object (the cell's authority, or the actor's), so an object that becomes active for two players in the same cell is
+handled once: loot mods fill a container once, effects are placed once. Until the server names the cell's authority,
+the event waits; if no authority is named within about 10 seconds, the client handles it anyway.
+`authority` mode scripts get these events as before.
+
+`onDropped(object, actor)` and `onPlaced(object, actor)` (from later OpenMW versions) fire on the client of the player
+who dropped an item from the inventory, at the player's feet or placed with the cursor, once the server has sent the
+item back with its `mpNum`.
+
+## Time
+
+The world can't be paused or slowed for one player: `world.pause` tags and menus don't pause the game in
+multiplayer, and `world.setSimulationTimeScale` is ignored (logged once), since a client's simulation speed is also
+the speed of the actors and objects it simulates for everyone. Mods' slow motion (quick access wheels, time spells)
+keeps normal speed.
+
 ## Local script simulation
 
 Each frame the client checks which objects with local scripts it simulates (`mwmp::LuaSync::isLocallySimulated`):

@@ -89,6 +89,10 @@ namespace MWLua
             mEngineEvents.addToQueue(EngineEvents::OnActivate{ getId(actor), getId(object) });
         }
         void useItem(const MWWorld::Ptr& object, const MWWorld::Ptr& actor, bool force) override;
+        void itemDropped(const MWWorld::Ptr& item, const MWWorld::Ptr& actor, bool placed) override
+        {
+            mEngineEvents.addToQueue(EngineEvents::OnDropped{ getId(actor), getId(item), placed });
+        }
         void animationTextKey(const MWWorld::Ptr& actor, const std::string& key) override;
         void playAnimation(const MWWorld::Ptr& actor, const std::string& groupname,
             const MWRender::AnimPriority& priority, int blendMask, bool autodisable, float speedmult,

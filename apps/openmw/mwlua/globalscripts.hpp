@@ -24,11 +24,23 @@ namespace MWLua
                 &mOnActivateHandlers,
                 &mOnUseItemHandlers,
                 &mOnNewExteriorHandlers,
+                &mOnDroppedHandlers, // tes3mp addition
+                &mOnPlacedHandlers, // tes3mp addition
             });
         }
 
         void newGameStarted() { callEngineHandlers(mNewGameHandlers); }
         void objectActive(const GObject& obj) { callEngineHandlers(mObjectActiveHandlers, obj); }
+        // tes3mp addition: the same events for the scripts `deliver` accepts (by script id)
+        template <typename Pred>
+        void mpObjectActive(const GObject& obj, bool isActor, bool isItem, const Pred& deliver)
+        {
+            callEngineHandlersIf(mObjectActiveHandlers, deliver, obj);
+            if (isActor)
+                callEngineHandlersIf(mActorActiveHandlers, deliver, obj);
+            if (isItem)
+                callEngineHandlersIf(mItemActiveHandlers, deliver, obj);
+        }
         void actorActive(const GObject& obj) { callEngineHandlers(mActorActiveHandlers, obj); }
         void itemActive(const GObject& obj) { callEngineHandlers(mItemActiveHandlers, obj); }
         void playerAdded(const GObject& obj) { callEngineHandlers(mPlayerAddedHandlers, obj); }
@@ -41,9 +53,14 @@ namespace MWLua
             callEngineHandlers(mOnUseItemHandlers, obj, actor, force);
         }
         void onNewExterior(const GCell& cell) { callEngineHandlers(mOnNewExteriorHandlers, cell); }
+        // tes3mp addition
+        void onDropped(const GObject& obj, const GObject& actor) { callEngineHandlers(mOnDroppedHandlers, obj, actor); }
+        void onPlaced(const GObject& obj, const GObject& actor) { callEngineHandlers(mOnPlacedHandlers, obj, actor); }
 
     private:
         EngineHandlerList mObjectActiveHandlers{ "onObjectActive" };
+        EngineHandlerList mOnDroppedHandlers{ "onDropped" }; // tes3mp addition
+        EngineHandlerList mOnPlacedHandlers{ "onPlaced" }; // tes3mp addition
         EngineHandlerList mActorActiveHandlers{ "onActorActive" };
         EngineHandlerList mItemActiveHandlers{ "onItemActive" };
         EngineHandlerList mNewGameHandlers{ "onNewGame" };

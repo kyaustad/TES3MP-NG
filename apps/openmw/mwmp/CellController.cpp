@@ -406,6 +406,14 @@ bool CellController::hasLocalAuthority(const ESM::Cell& cell)
     return false;
 }
 
+bool CellController::hasKnownAuthority(const ESM::Cell& cell)
+{
+    if (isInitializedCell(cell) && isActiveWorldCell(cell))
+        return getCell(cell)->hasKnownAuthority();
+
+    return false;
+}
+
 bool CellController::isInitializedCell(const std::string& cellDescription)
 {
     return (cellsInitialized.count(cellDescription) > 0);

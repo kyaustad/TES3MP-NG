@@ -74,6 +74,9 @@ namespace MWBase
         virtual void itemConsumed(const MWWorld::Ptr& consumable, const MWWorld::Ptr& actor) = 0;
         virtual void objectActivated(const MWWorld::Ptr& object, const MWWorld::Ptr& actor) = 0;
         virtual void useItem(const MWWorld::Ptr& object, const MWWorld::Ptr& actor, bool force) = 0;
+        // tes3mp addition: an actor dropped an item at its feet, or placed it in the world with the cursor
+        // (global onDropped / onPlaced, from later OpenMW versions)
+        virtual void itemDropped(const MWWorld::Ptr& item, const MWWorld::Ptr& actor, bool placed) = 0;
         virtual void animationTextKey(const MWWorld::Ptr& actor, const std::string& key) = 0;
         virtual void playAnimation(const MWWorld::Ptr& object, const std::string& groupname,
             const MWRender::AnimPriority& priority, int blendMask, bool autodisable, float speedmult,

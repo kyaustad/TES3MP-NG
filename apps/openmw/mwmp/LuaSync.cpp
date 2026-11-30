@@ -188,6 +188,39 @@ bool LuaSync::isLocallySimulated(const MWWorld::Ptr& ptr)
     return cellController->hasLocalAuthority(ptr.getCell()->getCell()->getEsm3());
 }
 
+void LuaSync::noteDrop(const ESM::RefId& refId, bool placed)
+{
+    if (mPendingDrops.size() > 64) // the server never answered some: forget the oldest
+        mPendingDrops.erase(mPendingDrops.begin());
+    mPendingDrops.emplace_back(refId, placed);
+}
+
+bool LuaSync::takeDrop(const ESM::RefId& refId)
+{
+    for (auto it = mPendingDrops.begin(); it != mPendingDrops.end(); ++it)
+    {
+        if (it->first == refId)
+        {
+            const bool placed = it->second;
+            mPendingDrops.erase(it);
+            return placed;
+        }
+    }
+    return false;
+}
+
+bool LuaSync::hasSimulatingClient(const MWWorld::Ptr& ptr)
+{
+    if (!isEnabled() || ptr.isEmpty() || isLocallySimulated(ptr))
+        return true;
+    if (PlayerList::isDedicatedPlayer(ptr))
+        return true;
+    CellController* cellController = Main::get().getCellController();
+    if (cellController->isDedicatedActor(ptr))
+        return true;
+    return cellController->hasKnownAuthority(ptr.getCell()->getCell()->getEsm3());
+}
+
 NetObjectId LuaSync::toNetObject(ESM::RefNum refNum) const
 {
     NetObjectId id;

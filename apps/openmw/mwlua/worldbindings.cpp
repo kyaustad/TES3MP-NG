@@ -30,6 +30,8 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "../mwmp/LuaRecords.hpp" // tes3mp addition
+#include <components/debug/debuglog.hpp>
+
 #include "../mwmp/LuaSync.hpp" // tes3mp addition
 #include <components/lua/serialization.hpp> // tes3mp addition
 #include "../mwworld/manualref.hpp"
@@ -104,6 +106,21 @@ namespace MWLua
             }
         };
         api["setSimulationTimeScale"] = [context, timeManager](const FiniteFloat scale) {
+            /*
+                tes3mp addition: a client's simulation speed is also the speed of the actors and objects it
+                simulates for everyone, so mods' slow motion (quick access wheels, time spells) can't slow it in
+                multiplayer. The world keeps running at normal speed, as it does when a menu opens
+            */
+            if (mwmp::LuaSync::isEnabled())
+            {
+                static bool warned = false;
+                if (!warned && scale != 1.f)
+                {
+                    warned = true;
+                    Log(Debug::Info) << "Lua mods can't change the simulation speed in multiplayer; it stays 1";
+                }
+                return;
+            }
             context.mLuaManager->addAction([scale, timeManager] { timeManager->setSimulationTimeScale(scale); });
         };
 

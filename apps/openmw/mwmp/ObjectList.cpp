@@ -472,7 +472,12 @@ void ObjectList::placeObjects(MWWorld::CellStore* cellStore)
                     MWBase::Environment::get().getSoundManager()->playSound3D(newPtr, newPtr.getClass().getDownSoundId(newPtr), 1.f, 1.f);
 
                     if (guid == Main::get().getLocalPlayer()->guid)
+                    {
                         world->PCDropped(newPtr);
+                        // tes3mp addition: Lua's onDropped/onPlaced for this player's drop
+                        MWBase::Environment::get().getLuaManager()->itemDropped(
+                            newPtr, world->getPlayerPtr(), LuaSync::get().takeDrop(newPtr.getCellRef().getRefId()));
+                    }
                 }
             }
             catch (std::exception&)

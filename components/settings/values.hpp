@@ -63,6 +63,10 @@ namespace Settings
         StereoCategory mStereo{ mIndex };
         StereoViewCategory mStereoView{ mIndex };
         PostProcessingCategory mPostProcessing{ mIndex };
+
+        // tes3mp addition: after Settings::Manager::setString, updates the value the engine reads (the engine
+        // reads these cached values, not the settings map). Returns false for settings the engine doesn't have
+        bool mpRefresh(std::string_view category, std::string_view name);
     };
 
     class StaticValues

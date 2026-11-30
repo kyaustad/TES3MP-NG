@@ -277,6 +277,27 @@ namespace LuaUtil
             }
         }
 
+        // tes3mp addition: calls the handlers of the scripts `deliver` accepts (by script id), in direct order
+        template <typename Pred, typename... Args>
+        void callEngineHandlersIf(EngineHandlerList& handlers, const Pred& deliver, const Args&... args)
+        {
+            ensureLoaded();
+            for (Handler& handler : handlers.mList)
+            {
+                if (!deliver(handler.mScriptId))
+                    continue;
+                try
+                {
+                    LuaUtil::call({ this, handler.mScriptId }, handler.mFn, args...);
+                }
+                catch (std::exception& e)
+                {
+                    Log(Debug::Error) << mNamePrefix << "[" << scriptPath(handler.mScriptId) << "] " << handlers.mName
+                                      << " failed. " << e.what();
+                }
+            }
+        }
+
         // To add a new engine handler a derived class should register the corresponding EngineHandlerList and define
         // a public function (see how ScriptsContainer::update is implemented) that calls `callEngineHandlers`.
         void registerEngineHandlers(std::initializer_list<EngineHandlerList*> handlers);

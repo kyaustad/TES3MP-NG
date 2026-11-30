@@ -603,6 +603,11 @@ bool Cell::hasLocalAuthority()
     return authorityGuid == Main::get().getLocalPlayer()->guid;
 }
 
+bool Cell::hasKnownAuthority() const
+{
+    return authorityGuid != RakNet::UNASSIGNED_CRABNET_GUID;
+}
+
 void Cell::setAuthority(const RakNet::RakNetGUID& guid)
 {
     authorityGuid = guid;

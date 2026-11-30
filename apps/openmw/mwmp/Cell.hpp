@@ -45,6 +45,7 @@ namespace mwmp
         virtual DedicatedActor *getDedicatedActor(std::string actorIndex);
 
         bool hasLocalAuthority();
+        bool hasKnownAuthority() const; // tes3mp-ng addition: the server named an authority
         void setAuthority(const RakNet::RakNetGUID& guid);
 
         MWWorld::CellStore* getCellStore();
