@@ -50,6 +50,7 @@ namespace mwmp
             bool mIsActor = false;
             ESM::Cell mCell;
             BaseObject mObject;
+            ESM::Position mPosition{}; // where it was, so a teleport to the same place sends nothing
         };
         Location capture(const MWWorld::Ptr& ptr);
         void objectMoved(const Location& from, const MWWorld::Ptr& to);

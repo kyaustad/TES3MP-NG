@@ -93,6 +93,14 @@ on other clients.
 * `core.sendGlobalEvent` delivers locally to `client` mode handlers, and is forwarded through the server to the
   authority, which delivers it to `authority` mode handlers only. The server calls `OnLuaGlobalEvent` in CoreScripts
   first, which can inspect the data (as JSON) and drop the event.
+* Only events that an `authority` mode script handles leave the client. The authority tells the server which events
+  its `authority` mode scripts handle, and the server passes that list on to every player; until it arrives, all
+  events are sent. The authority itself sends none, since its own scripts got them already. Server scripts that want
+  to see other events with `OnLuaGlobalEvent` list them in the policy, as names or patterns with `*`:
+
+  ```json
+  { "default": "client", "scripts": {}, "serverEvents": ["MyMod_*"] }
+  ```
 * `object:sendEvent` delivers locally when this client simulates the target; otherwise it is forwarded: to the
   owning client for players, and to the cell authority for other objects.
 * Engine-generated `Hit` events for victims simulated elsewhere are not delivered locally. Attacks travel as
@@ -187,11 +195,11 @@ Changes are only sent for objects in cells the server tracks, and for objects th
 | Lua API | Packet |
 |---|---|
 | `world.createObject` + `teleport`, `moveInto` from a container into the world | ObjectPlace, or ObjectSpawn for actors. The server's reply gives the object its mpNum, and the client keeps the object it already placed. Scale, lock and enabled state set before the reply are sent afterwards |
-| `object:teleport` | Actors: ActorCellChange. Other objects in the same cell: ObjectMove and ObjectRotate, which CoreScripts keeps (`OnObjectMove`, `OnObjectRotate`). To another cell: ObjectDelete and ObjectPlace. A move before the server answered the object's placement is sent after the answer, so placing an object and adjusting it (as Inventory Extender does when dropping items) makes one object |
+| `object:teleport` | Actors: ActorCellChange. Other objects in the same cell: ObjectMove and ObjectRotate, which CoreScripts keeps (`OnObjectMove`, `OnObjectRotate`), unless the object stays where it was. To another cell: ObjectDelete and ObjectPlace. A move before the server answered the object's placement is sent after the answer, so placing an object and adjusting it (as Inventory Extender does when dropping items) makes one object |
 | `object:remove` | ObjectDelete, or Container REMOVE for an item in a container |
 | `object:moveInto(container)` | Container ADD |
-| `object.enabled = ` | ObjectState |
-| `object:setScale` | ObjectScale |
+| `object.enabled = ` | ObjectState, when it changes |
+| `object:setScale` | ObjectScale, when it changes |
 | `types.Lockable.lock`, `unlock`, `setTrapSpell(nil)` | ObjectLock, ObjectTrap |
 | `types.Actor.setBarterGold` | ObjectMiscellaneous (gold pool) |
 | `types.Actor.spells(player):add`, `remove`, `clear` | PlayerSpellbook |

@@ -27,6 +27,7 @@ bool LuaSync::sHasAuthority = false;
 std::map<std::string, std::map<std::string, std::string>> LuaSync::sStorage;
 std::map<std::string, bool> LuaSync::sPersistentSections;
 std::string LuaSync::sGlobalState;
+std::string LuaSync::sAuthorityEvents;
 std::map<std::string, std::map<std::string, std::pair<mwmp::NetObjectId, std::string>>> LuaSync::sLocalStates;
 bool LuaSync::sDropCurrentEvent = false;
 std::vector<LuaSync::Record> LuaSync::sRecords;
@@ -287,6 +288,14 @@ void LuaSync::onPlayerLoaded(Player& player)
     config.name = sPolicy;
     messages.push_back(config);
 
+    if (!sAuthorityEvents.empty())
+    {
+        LuaMessage events;
+        events.kind = LuaMessage::AUTHORITY_EVENTS;
+        events.data = sAuthorityEvents;
+        messages.push_back(std::move(events));
+    }
+
     for (const auto& [section, values] : sStorage)
     {
         for (const auto& [key, value] : values)
@@ -500,6 +509,12 @@ void LuaSync::processMessages(Player& sender, const mwmp::BaseWorldstate& worlds
             case LuaMessage::LOCAL_EVENT:
             case LuaMessage::REMOTE_CALL:
                 routeLocalEvent(sender, message);
+                break;
+            case LuaMessage::AUTHORITY_EVENTS:
+                if (!fromAuthority)
+                    break;
+                sAuthorityEvents = message.data;
+                broadcast({ message }, &sender);
                 break;
             case LuaMessage::ITEM_DATA:
             {

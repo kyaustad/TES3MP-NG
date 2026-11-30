@@ -104,6 +104,10 @@ namespace mwmp
 
     private:
         void applyConfig(const std::string& policyJson);
+        // Whether a global event sent here has to go to the server: the authority's authority mode scripts handle
+        // it, or the server's scripts asked for it (policy "serverEvents")
+        bool forwardsGlobalEvent(std::string_view eventName) const;
+        void sendAuthorityEvents(float dt);
         void queue(LuaMessage&& message);
         void sendGlobalState();
         void addSharedRecord(const LuaMessage& message);
@@ -114,6 +118,11 @@ namespace mwmp
         Mode mDefaultMode = Mode::Client;
         std::vector<std::pair<std::string, Mode>> mPatterns;
         std::vector<std::string> mAuthorityPatterns;
+        std::vector<std::string> mServerEventPatterns; // policy "serverEvents"
+        bool mHasAuthorityEvents = false;
+        std::set<std::string, std::less<>> mAuthorityEvents; // see forwardsGlobalEvent
+        std::string mSentAuthorityEvents; // the list this client sent last as the authority
+        float mAuthorityEventsTimer = 0.f;
         std::mutex mMutex; // guards mIncoming and mOutgoing
         std::vector<LuaMessage> mIncoming;
         std::vector<LuaMessage> mOutgoing;

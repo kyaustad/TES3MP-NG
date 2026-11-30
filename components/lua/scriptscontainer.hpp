@@ -153,6 +153,8 @@ namespace LuaUtil
         void receiveEvent(std::string_view eventName, std::string_view eventData,
             const std::function<bool(int scriptId)>& scriptFilter);
         const VFS::Path::Normalized& getScriptPath(int scriptId) const { return scriptPath(scriptId); }
+        // tes3mp addition: the names of the events that a script accepted by `scriptFilter` has a handler for
+        std::vector<std::string> mpHandledEvents(const std::function<bool(int scriptId)>& scriptFilter);
 
         // Serializer defines how to serialize/deserialize userdata. If serializer is not provided,
         // only built-in types and types from util package can be serialized.

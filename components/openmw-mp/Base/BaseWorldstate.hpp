@@ -392,7 +392,10 @@ namespace mwmp
             ITEM_DATA = 13,
             // data is the saved state of the player's client mode global scripts (server -> client on login, before
             // PLAYER_STATE), kept by the server for each player like PLAYER_STATE
-            CLIENT_GLOBAL_STATE = 14
+            CLIENT_GLOBAL_STATE = 14,
+            // data is the names of the events that the authority's authority mode global scripts handle, one per
+            // line. Authority -> server -> every client, so the others only forward the global events it can use
+            AUTHORITY_EVENTS = 15
         };
 
         enum Flags : uint8_t

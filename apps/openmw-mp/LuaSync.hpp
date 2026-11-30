@@ -69,6 +69,9 @@ private:
     static std::map<std::string, std::map<std::string, std::string>> sStorage; // section -> key -> value
     static std::map<std::string, bool> sPersistentSections;
     static std::string sGlobalState;
+    // The events the authority's authority mode scripts handle (an AUTHORITY_EVENTS message), passed on to every
+    // player so the others only send the global events it can use
+    static std::string sAuthorityEvents;
     // Saved state of local scripts: cell short description -> object -> state
     static std::map<std::string, std::map<std::string, std::pair<mwmp::NetObjectId, std::string>>> sLocalStates;
     static bool sDropCurrentEvent;

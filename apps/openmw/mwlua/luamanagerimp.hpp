@@ -199,6 +199,8 @@ namespace MWLua
         std::string mpSaveClientGlobalScripts();
         // Saved state of authority mode scripts, in network form
         std::string mpSaveAuthorityScripts();
+        // Names of the events that the running authority mode global scripts handle
+        std::vector<std::string> mpAuthorityHandledEvents();
         void mpDeliverGlobalEvent(std::string name, std::string data, bool authorityOnly);
         void mpDeliverLocalEvent(ESM::RefNum target, std::string name, std::string data);
         // Make a global script call that another client sent for an object this client simulates

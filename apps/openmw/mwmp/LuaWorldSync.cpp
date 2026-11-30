@@ -217,6 +217,7 @@ LuaWorldSync::Location LuaWorldSync::capture(const MWWorld::Ptr& ptr)
     {
         location.mCell = ptr.getCell()->getCell()->getEsm3();
         location.mObject = Main::get().getNetworking()->getObjectList()->getBaseObjectFromPtr(ptr);
+        location.mPosition = ptr.getRefData().getPosition();
     }
     return location;
 }
@@ -261,7 +262,14 @@ void LuaWorldSync::objectMoved(const Location& from, const MWWorld::Ptr& to)
     // Other objects keep their identity within a cell, and are removed and placed again when they change cells
     if (inMultiplayerCell(to) && CellController::isSameCell(from.mCell, to.getCell()->getCell()->getEsm3()))
     {
-        sendMoveAndRotate(to);
+        // Mods that keep an object where it should be by teleporting it every frame don't send anything while it
+        // stays there
+        const ESM::Position& now = to.getRefData().getPosition();
+        bool same = true;
+        for (int i = 0; i < 3; ++i)
+            same = same && now.pos[i] == from.mPosition.pos[i] && now.rot[i] == from.mPosition.rot[i];
+        if (!same)
+            sendMoveAndRotate(to);
         return;
     }
     {

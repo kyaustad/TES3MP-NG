@@ -7,6 +7,7 @@
 #include <components/openmw-mp/Lua/LuaData.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 
+#include <algorithm>
 #include <sstream>
 
 #include <components/esm3/esmreader.hpp>
@@ -101,6 +102,11 @@ void LuaSync::clear()
     mStartedGlobalScripts = false;
     mPatterns.clear();
     mAuthorityPatterns.clear();
+    mServerEventPatterns.clear();
+    mHasAuthorityEvents = false;
+    mAuthorityEvents.clear();
+    mSentAuthorityEvents.clear();
+    mAuthorityEventsTimer = 0.f;
     {
         std::lock_guard lock(mMutex);
         mIncoming.clear();
@@ -131,6 +137,7 @@ void LuaSync::applyConfig(const std::string& policyJson)
 {
     mPatterns.clear();
     mAuthorityPatterns.clear();
+    mServerEventPatterns.clear();
     mDefaultMode = Mode::Client;
 
     try
@@ -149,6 +156,12 @@ void LuaSync::applyConfig(const std::string& policyJson)
                 if (mode == Mode::Authority)
                     mAuthorityPatterns.push_back(pattern);
             }
+        }
+        // Global events the server's scripts want to see (OnLuaGlobalEvent), as names or patterns with *
+        if (root["serverEvents"] && root["serverEvents"].IsSequence())
+        {
+            for (const auto& entry : root["serverEvents"])
+                mServerEventPatterns.push_back(entry.as<std::string>());
         }
     }
     catch (const std::exception& e)
@@ -334,7 +347,7 @@ void LuaSync::onGlobalEvent(const std::string& eventName, const std::string& dat
 {
     // Client mode scripts already received the event here; only authority mode scripts and server scripts can
     // be interested in it. Without authority mode scripts, client-only mods create no network traffic at all.
-    if (!hasAuthorityModeScripts())
+    if (!forwardsGlobalEvent(eventName))
         return;
 
     LuaMessage message;
@@ -350,6 +363,52 @@ void LuaSync::onGlobalEvent(const std::string& eventName, const std::string& dat
         return;
     }
     queue(std::move(message));
+}
+
+bool LuaSync::forwardsGlobalEvent(std::string_view eventName) const
+{
+    for (const std::string& pattern : mServerEventPatterns)
+    {
+        if (globMatch(pattern, eventName))
+            return true;
+    }
+    if (!hasAuthorityModeScripts())
+        return false;
+    // The authority's own authority mode scripts received it here already
+    if (mIsAuthority)
+        return false;
+    // Until the authority says which events its scripts handle, every event may be one of them
+    if (!mHasAuthorityEvents)
+        return true;
+    return mAuthorityEvents.contains(eventName);
+}
+
+void LuaSync::sendAuthorityEvents(float dt)
+{
+    // Handlers are registered when scripts start; checking now and then also catches scripts added later
+    constexpr float interval = 5.f;
+    mAuthorityEventsTimer += dt;
+    if (mAuthorityEventsTimer < interval)
+        return;
+    mAuthorityEventsTimer = 0.f;
+
+    std::vector<std::string> names = luaManager()->mpAuthorityHandledEvents();
+    std::sort(names.begin(), names.end());
+    std::string list;
+    for (const std::string& name : names)
+    {
+        list += name;
+        list += '\n';
+    }
+    if (list == mSentAuthorityEvents)
+        return;
+    mSentAuthorityEvents = list;
+
+    LuaMessage message;
+    message.kind = LuaMessage::AUTHORITY_EVENTS;
+    message.data = std::move(list);
+    queue(std::move(message));
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Lua authority mode scripts handle %zu global events", names.size());
 }
 
 void LuaSync::onRemoteCall(const MWWorld::Ptr& target, const std::string& op, const std::string& data)
@@ -634,6 +693,20 @@ void LuaSync::updateLua(float dt)
                 case LuaMessage::REQUEST_STATE:
                     sendGlobalState();
                     break;
+                case LuaMessage::AUTHORITY_EVENTS:
+                {
+                    mAuthorityEvents.clear();
+                    std::string_view rest = message.data;
+                    while (!rest.empty())
+                    {
+                        const std::size_t end = rest.find('\n');
+                        if (end != 0)
+                            mAuthorityEvents.emplace(rest.substr(0, end));
+                        rest = end == std::string_view::npos ? std::string_view() : rest.substr(end + 1);
+                    }
+                    mHasAuthorityEvents = true;
+                    break;
+                }
                 case LuaMessage::CLIENT_GLOBAL_STATE:
                     // Used when global scripts start, at the end of this update
                     mPendingClientGlobalState = message.data;
@@ -781,7 +854,13 @@ void LuaSync::updateLua(float dt)
         mHasPendingAuthorityState = false;
         mPendingAuthorityState.clear();
         mStateSaveTimer = 0.f;
+        // A new authority announces its scripts' events on its next update
+        mSentAuthorityEvents.clear();
+        mAuthorityEventsTimer = 1000.f;
     }
+
+    if (mIsAuthority && mStartedGlobalScripts && hasAuthorityModeScripts())
+        sendAuthorityEvents(dt);
 }
 
 void LuaSync::onLocalScriptsSaved(const MWWorld::Ptr& ptr, std::string data)

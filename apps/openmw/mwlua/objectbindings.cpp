@@ -389,11 +389,15 @@ namespace MWLua
                         return;
                     if (object.ptr().isInCell())
                     {
+                        const bool wasEnabled = object.ptr().getRefData().isEnabled(); // tes3mp addition
                         if (enable)
                             MWBase::Environment::get().getWorld()->enable(object.ptr());
                         else
                             MWBase::Environment::get().getWorld()->disable(object.ptr());
-                        mwmp::LuaWorldSync::objectEnabled(object.ptr(), enable); // tes3mp addition
+                        // tes3mp addition: other players see it too; setting the state it has already sends nothing
+                        // (mods that apply a state every frame would otherwise send a packet every frame)
+                        if (wasEnabled != enable)
+                            mwmp::LuaWorldSync::objectEnabled(object.ptr(), enable);
                     }
                     else
                     {
@@ -413,8 +417,11 @@ namespace MWLua
             { // Only for global scripts
                 objectT["setScale"] = [context](const GObject& object, float scale) {
                     context.mLuaManager->addAction([object, scale] {
+                        const float before = object.ptr().getCellRef().getScale(); // tes3mp addition
                         MWBase::Environment::get().getWorld()->scaleObject(object.ptr(), scale);
-                        mwmp::LuaWorldSync::objectScaled(object.ptr(), scale); // tes3mp addition
+                        // tes3mp addition: other players see it too; setting the scale it has already sends nothing
+                        if (object.ptr().getCellRef().getScale() != before)
+                            mwmp::LuaWorldSync::objectScaled(object.ptr(), scale);
                     });
                 };
                 objectT["addScript"] = [context](const GObject& object, std::string_view path, sol::object initData) {

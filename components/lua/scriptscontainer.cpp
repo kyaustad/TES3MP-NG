@@ -352,6 +352,23 @@ namespace LuaUtil
         receiveEvent(eventName, eventData, {});
     }
 
+    std::vector<std::string> ScriptsContainer::mpHandledEvents(const std::function<bool(int scriptId)>& scriptFilter)
+    {
+        std::vector<std::string> names;
+        for (const auto& [name, list] : ensureLoaded().mEventHandlers)
+        {
+            for (const Handler& h : list)
+            {
+                if (scriptFilter(h.mScriptId))
+                {
+                    names.push_back(name);
+                    break;
+                }
+            }
+        }
+        return names;
+    }
+
     void ScriptsContainer::receiveEvent(std::string_view eventName, std::string_view eventData,
         const std::function<bool(int scriptId)>& scriptFilter)
     {

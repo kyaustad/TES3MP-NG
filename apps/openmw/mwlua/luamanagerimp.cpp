@@ -1395,6 +1395,15 @@ namespace MWLua
         return mpEncodeScripts(saved);
     }
 
+    std::vector<std::string> LuaManager::mpAuthorityHandledEvents()
+    {
+        const mwmp::LuaSync& sync = mwmp::LuaSync::get();
+        return mGlobalScripts.mpHandledEvents([&](int scriptId) {
+            return sync.getGlobalScriptMode(mConfiguration[scriptId].mScriptPath.value())
+                == mwmp::LuaSync::Mode::Authority;
+        });
+    }
+
     std::string LuaManager::mpEncodeScripts(const ESM::LuaScripts& saved) const
     {
         const mwmp::LuaSync& sync = mwmp::LuaSync::get();
